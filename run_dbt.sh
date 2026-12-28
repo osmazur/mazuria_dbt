@@ -34,5 +34,22 @@ source "$HERE/.env" 2>/dev/null || true
 set +a
 export DBT_PROFILES_DIR="$HERE/profile"
 
-dbt deps
+# Package downloads occasionally return a non-tarball ("not a gzip file") from
+# hub.getdbt.com / GitHub. Retry with backoff; if every attempt fails but the
+# pinned packages are already installed, carry on with them.
+deps_ok=0
+for attempt in 1 2 3 4 5; do
+    if dbt deps; then deps_ok=1; break; fi
+    echo "dbt deps failed (attempt $attempt/5); retrying in $((attempt * 20))s"
+    sleep $((attempt * 20))
+done
+if [ "$deps_ok" -ne 1 ]; then
+    if [ -d dbt_packages/dbt_utils ] && [ -d dbt_packages/dbt_date ]; then
+        echo "WARNING: dbt deps kept failing; using packages already in dbt_packages/"
+    else
+        echo "ERROR: dbt deps failed and no installed packages to fall back on" >&2
+        exit 1
+    fi
+fi
+
 dbt build --target "${DBT_TARGET:-prod}"

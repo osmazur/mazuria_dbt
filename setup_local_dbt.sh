@@ -48,8 +48,10 @@ echo ""
 echo "###############################"
 echo ""
 echo "Verifying connection and installing packages..."
+# No `dbt clean` here: it wipes dbt_packages/, forcing a fresh download on every
+# run. run_dbt.sh runs `dbt deps` itself (with retries), so a failure here is
+# not fatal.
 dbt debug
-dbt clean
-dbt deps
+dbt deps || echo "WARNING: dbt deps failed in setup; run_dbt.sh will retry"
 echo ""
 echo "✓ Local dbt setup complete. dbt MCP launcher: ./run_dbt_mcp.sh"
